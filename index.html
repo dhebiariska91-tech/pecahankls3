@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Dunia Pecahan</title>
+    <!-- Import Font Keren -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS untuk Styling Cepat -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-blue': '#4CC9F0',
+                        'brand-purple': '#7209B7',
+                        'brand-pink': '#F72585',
+                        'brand-yellow': '#FFD60A',
+                        'surface': '#ffffff',
+                    },
+                    fontFamily: {
+                        'heading': ['Fredoka', 'sans-serif'],
+                        'body': ['Nunito', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #f0fdf4;
+            background-image: radial-gradient(#4CC9F0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        h1, h2, h3, button {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Animasi Tombol */
+        .btn-bouncy {
+            transition: transform 0.1s;
+        }
+        .btn-bouncy:active {
+            transform: scale(0.95);
+        }
+        
+        /* Panel Kaca */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 3px solid #000;
+            box-shadow: 8px 8px 0px #000;
+            border-radius: 1rem;
+        }
+
+        /* Gaya Input Pecahan */
+        .frac-input {
+            border: 2px solid #000;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 8px;
+        }
+        .fraction-display {
+            display: inline-block;
+            vertical-align: middle;
+            text-align: center;
+        }
+        .fraction-display span {
+            display: block;
+            padding: 0 5px;
+        }
+        .fraction-display span.numerator {
+            border-bottom: 2px solid #000;
+        }
+
+        /* Robot Avatar Animation */
+        .robot-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Canvas Styling */
+        canvas {
+            /* border: 2px dashed #ccc; */
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-gray-800">
+
+    <!-- HEADER & GAMIFICATION BAR -->
+    <header class="bg-brand-purple text-white p-4 sticky top-0 z-50 border-b-4 border-black">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-rocket text-3xl text-brand-yellow"></i>
+                <h1 class="text-2xl md:text-3xl font-heading font-bold">Dunia Pecahan</h1>
+            </div>
+            <div class="flex gap-4 items-center bg-black/20 px-4 py-2 rounded-full">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-star text-brand-yellow"></i>
+                    <span id="score-display" class="font-bold text-xl">XP: 0</span>
+                </div>
+                <div class="h-6 w-px bg-white/30"></div>
+                <span id="level-badge" class="bg-brand-pink px-3 py-1 rounded-full text-sm font-bold border-2 border-white">Level 1</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow p-4 max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-6 mt-4">
+
+        <!-- MAIN STAGE: VISUALIZATION -->
+        <section class="lg:col-span-2 flex flex-col gap-6">
+            
+            <!-- Misi Panel -->
+            <div class="glass-panel p-6 bg-blue-50">
+                <div class="flex justify-between items-start mb-4">
+                    <h2 class="text-2xl font-bold text-brand-purple"><i class="fas fa-map-marked-alt mr-2"></i>Misi Saat Ini</h2>
+                    <select id="operation-select" class="border-2 border-black rounded p-2 font-bold cursor-pointer hover:bg-gray-100" onchange="game.changeMode(this.value)">
+                        <option value="add">➕ Penjumlahan (Pizza)</option>
+                        <option value="multiply">✖️ Perkalian (Area)</option>
+                    </select>
+                </div>
+
+                <!-- Area Visualisasi Canvas -->
+                <div class="flex flex-col md:flex-row items-center justify-center gap-8 mb-8 relative min-h-[250px]">
+                    <!-- Operan 1 -->
+                    <div class="text-center relative group">
+                        <canvas id="canvas1" width="200" height="200"></canvas>
+                        <div class="mt-2 font-bold text-xl fraction-display" id="label1"></div>
+                        <div class="absolute top-0 right-0 bg-white border-2 border-black px-2 rounded-full text-xs opacity-0 group-hover:opacity-100 transition">Klik untuk detail</div>
+                    </div>
+
+                    <div class="text-4xl font-bold text-brand-pink" id="operator-symbol">+</div>
+
+                    <!-- Operan 2 -->
+                    <div class="text-center relative">
+                        <canvas id="canvas2" width="200" height="200"></canvas>
+                        <div class="mt-2 font-bold text-xl fraction-display" id="label2"></div>
+                    </div>
+
+                    <div class="text-4xl font-bold text-gray-400">=</div>
+
+                    <!-- Hasil (Hidden initially) -->
+                    <div class="text-center opacity-50 grayscale" id="result-placeholder">
+                        <canvas id="canvasResult" width="200" height="200"></canvas>
+                        <div class="mt-2 font-bold text-gray-500">?</div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex justify-center gap-4">
+                    <button onclick="game.visualizeCommonDenominator()" id="btn-visualize" class="btn-bouncy bg-brand-yellow text-black border-2 border-black px-6 py-3 rounded-xl font-bold text-lg shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] transition-all hidden">
+                        <i class="fas fa-magic mr-2"></i>Samakan Penyebut!
+                    </button>
+                    <button onclick="game.generateNewProblem()" class="btn-bouncy bg-white text-black border-2 border-black px-6 py-3 rounded-xl font-bold text-lg shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                        <i class="fas fa-random mr-2"></i>Soal Baru
+                    </button>
+                </div>
+            </div>
+
+            <!-- User Input Area -->
+            <div class="glass-panel p-6 bg-green-50 text-center">
+                <h3 class="text-xl font-bold mb-4">Jawab Tantangan:</h3>
+                <div class="flex items-center justify-center gap-4 text-2xl font-bold">
+                    <div class="flex flex-col items-center gap-2">
+                        <input type="number" id="ans-num" class="frac-input w-20 h-16 bg-white shadow-inner" placeholder="?">
+                        <div class="w-20 h-1 bg-black rounded-full"></div>
+                        <input type="number" id="ans-denom" class="frac-input w-20 h-16 bg-white shadow-inner" placeholder="?">
+                    </div>
+                    <button onclick="game.checkAnswer()" class="ml-6 btn-bouncy bg-brand-pink text-white border-2 border-black px-8 py-4 rounded-2xl font-bold text-2xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:bg-pink-600">
+                        KIRIM! 🚀
+                    </button>
+                </div>
+                <div id="feedback-msg" class="mt-4 font-bold text-lg min-h-[30px]"></div>
+            </div>
+
+        </section>
+
+        <!-- SIDEBAR: ROBOT ASSISTANT -->
+        <aside class="lg:col-span-1">
+            <div class="glass-panel p-6 bg-white sticky top-24">
+                <div class="flex items-center gap-4 mb-4 border-b-2 border-gray-200 pb-4">
+                    <div class="w-16 h-16 bg-brand-blue rounded-full flex items-center justify-center border-2 border-black robot-float shadow-lg">
+                        <i class="fas fa-robot text-3xl text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold">Robot Bimo</h3>
+                        <p class="text-sm text-gray-500">Asisten Navigasi</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-100 rounded-xl p-4 border-2 border-gray-300">
+                    <h4 class="font-bold text-brand-purple mb-2"><i class="fas fa-scroll mr-2"></i>Resep Algoritma</h4>
+                    <div id="robot-recipe" class="text-sm space-y-3">
+                        <!-- Dynamic Content Here -->
+                    </div>
+                </div>
+
+                <!-- Kalkulator KPK Mini -->
+                <div class="mt-6 pt-4 border-t-2 border-dashed border-gray-300">
+                    <h4 class="font-bold text-sm mb-2">🛠️ Alat Bantu: Cari KPK</h4>
+                    <div class="flex gap-2">
+                        <input type="number" id="kpk1" class="w-1/3 border-2 border-black rounded p-1 text-center" placeholder="A">
+                        <input type="number" id="kpk2" class="w-1/3 border-2 border-black rounded p-1 text-center" placeholder="B">
+                        <button onclick="game.calcKPKTool()" class="bg-brand-blue text-white border-2 border-black rounded px-3 font-bold">Cari</button>
+                    </div>
+                    <p id="kpk-result" class="text-xs mt-2 font-mono text-gray-600"></p>
+                </div>
+            </div>
+        </aside>
+
+    </main>
+
+    <script>
+        // --- Math Utilities ---
+        const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+        const lcm = (a, b) => (a * b) / gcd(a, b);
+
+        // --- Drawing Engine (Canvas) ---
+        const Drawer = {
+            colors: ['#4CC9F0', '#F72585', '#7209B7', '#FFD60A', '#4895ef'],
+            
+            clear: (canvasId) => {
+                const cvs = document.getElementById(canvasId);
+                const ctx = cvs.getContext('2d');
+                ctx.clearRect(0, 0, cvs.width, cvs.height);
+            },
+
+            drawPizza: (canvasId, num, den, highlight = false, showSubdivisions = 0) => {
+                const cvs = document.getElementById(canvasId);
+                const ctx = cvs.getContext('2d');
+                const cx = cvs.width / 2;
+                const cy = cvs.height / 2;
+                const radius = 90;
+
+                ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+                // Draw Base (Empty Pizza)
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+                ctx.fillStyle = '#eee';
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#333';
+                ctx.stroke();
+
+                // Draw Slices (Numerator)
+                const sliceAngle = (2 * Math.PI) / den;
+                
+                for (let i = 0; i < num; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, radius, i * sliceAngle - Math.PI/2, (i + 1) * sliceAngle - Math.PI/2);
+                    ctx.lineTo(cx, cy);
+                    ctx.fillStyle = highlight ? '#FFD60A' : '#4CC9F0';
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                // Draw Grid lines for denominator
+                for(let i = 0; i < den; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, radius, i * sliceAngle - Math.PI/2, i * sliceAngle - Math.PI/2); // Just move pointer
+                    let endX = cx + radius * Math.cos(i * sliceAngle - Math.PI/2);
+                    let endY = cy + radius * Math.sin(i * sliceAngle - Math.PI/2);
+                    ctx.lineTo(endX, endY);
+                    ctx.strokeStyle = '#333';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // Draw Subdivisions (Ghost lines for LCM visualization)
+                if (showSubdivisions > 0 && showSubdivisions % den === 0) {
+                    const subAngle = (2 * Math.PI) / showSubdivisions;
+                    ctx.beginPath();
+                    for(let i=0; i<showSubdivisions; i++) {
+                        let endX = cx + radius * Math.cos(i * subAngle - Math.PI/2);
+                        let endY = cy + radius * Math.sin(i * subAngle - Math.PI/2);
+                        ctx.moveTo(cx, cy);
+                        ctx.lineTo(endX, endY);
+                    }
+                    ctx.strokeStyle = 'rgba(247, 37, 133, 0.5)'; // Pink dashed
+                    ctx.setLineDash([5, 5]);
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.setLineDash([]); // Reset
+                }
+            },
+
+            drawGrid: (canvasId, num, den, multiplierNum, multiplierDen) => {
+                // Visualization for Multiplication (Area Model)
+                const cvs = document.getElementById(canvasId);
+                const ctx = cvs.getContext('2d');
+                const w = 180;
+                const h = 180;
+                const pad = 10;
+                
+                ctx.clearRect(0, 0, cvs.width, cvs.height);
+                ctx.translate(pad, pad);
+
+                // Draw Outline Box
+                ctx.strokeRect(0, 0, w, h);
+
+                // Vertical cuts (First Fraction)
+                const colW = w / den;
+                for(let i=0; i<den; i++){
+                    // Fill
+                    if(i < num) {
+                        ctx.fillStyle = 'rgba(76, 201, 240, 0.5)';
+                        ctx.fillRect(i*colW, 0, colW, h);
+                    }
+                    // Line
+                    ctx.beginPath();
+                    ctx.moveTo(i*colW, 0);
+                    ctx.lineTo(i*colW, h);
+                    ctx.strokeStyle = '#333';
+                    ctx.stroke();
+                }
+
+                // Horizontal cuts (Multiplier) - Only if visualising the operation
+                if(multiplierDen) {
+                     const rowH = h / multiplierDen;
+                     for(let j=0; j<multiplierDen; j++){
+                        // Double Overlap Fill
+                        if(j < multiplierNum) {
+                             ctx.fillStyle = 'rgba(247, 37, 133, 0.3)'; // Pink overlay
+                             ctx.fillRect(0, j*rowH, w, rowH);
+                             
+                             // Intersection (Darker)
+                             ctx.fillStyle = 'rgba(114, 9, 183, 0.6)'; // Purple intersection
+                             ctx.fillRect(0, j*rowH, (w/den)*num, rowH);
+                        }
+
+                        ctx.beginPath();
+                        ctx.moveTo(0, j*rowH);
+                        ctx.lineTo(w, j*rowH);
+                        ctx.strokeStyle = '#333';
+                        ctx.stroke();
+                     }
+                }
+                ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset
+            }
+        };
+
+        // --- Game Logic ---
+        const game = {
+            score: 0,
+            level: 1,
+            mode: 'add', // 'add', 'multiply'
+            currentProblem: {},
+            isVisualized: false,
+
+            init: () => {
+                game.generateNewProblem();
+            },
+
+            changeMode: (mode) => {
+                game.mode = mode;
+                document.getElementById('operator-symbol').innerText = mode === 'add' ? '+' : '×';
+                document.getElementById('btn-visualize').classList.toggle('hidden', mode !== 'add');
+                // Update Level Badge based on mode logic
+                document.getElementById('level-badge').innerText = mode === 'add' ? 'Level 1: Penjumlahan' : 'Level 2: Perkalian';
+                game.generateNewProblem();
+            },
+
+            generateNewProblem: () => {
+                game.isVisualized = false;
+                document.getElementById('ans-num').value = '';
+                document.getElementById('ans-denom').value = '';
+                document.getElementById('feedback-msg').innerText = '';
+                document.getElementById('feedback-msg').className = "mt-4 font-bold text-lg min-h-[30px]";
+                document.getElementById('result-placeholder').classList.add('opacity-50', 'grayscale');
+                Drawer.clear('canvasResult');
+
+                let n1, d1, n2, d2;
+
+                if (game.mode === 'add') {
+                    // Simple fractions for Level 1 (denominators 2,3,4,5,6,8)
+                    const denoms = [2, 3, 4, 5, 6, 8];
+                    d1 = denoms[Math.floor(Math.random() * denoms.length)];
+                    d2 = denoms[Math.floor(Math.random() * denoms.length)];
+                    // Ensure we don't always get same denominator, but sometimes is okay
+                    n1 = Math.floor(Math.random() * (d1 - 1)) + 1;
+                    n2 = Math.floor(Math.random() * (d2 - 1)) + 1;
+                    
+                    // Just to ensure sum isn't too massive for canvas drawing logic simplicity
+                    // If sum > 1, it's fine, but visually we stick to 1 pie for simplicity in this demo
+                    // or handle >1 by saying "Lebih dari 1 pizza!" (But lets keep it simple < 1 for visual clarity)
+                    while ((n1/d1 + n2/d2) > 1) {
+                         d1 = denoms[Math.floor(Math.random() * denoms.length)];
+                         n1 = 1; 
+                         n2 = 1;
+                    }
+
+                    game.currentProblem = { n1, d1, n2, d2, type: 'add' };
+                    
+                    // Draw Initial State
+                    Drawer.drawPizza('canvas1', n1, d1);
+                    Drawer.drawPizza('canvas2', n2, d2);
+                    
+                    game.updateRecipe("add_step1");
+
+                } else {
+                    // Multiplication
+                    d1 = Math.floor(Math.random() * 4) + 2; // 2 to 5
+                    n1 = Math.floor(Math.random() * (d1 - 1)) + 1;
+                    
+                    d2 = Math.floor(Math.random() * 3) + 2; // 2 to 4
+                    n2 = Math.floor(Math.random() * (d2 - 1)) + 1;
+
+                    game.currentProblem = { n1, d1, n2, d2, type: 'multiply' };
+
+                    // Visual logic: Canvas 1 shows Fraction 1, Canvas 2 shows Fraction 2
+                    // Result canvas shows the overlap
+                    Drawer.drawGrid('canvas1', n1, d1); 
+                    // Canvas 2 is just the representation of the second fraction standalone
+                    // To keep it simple visual, we might just draw text for canvas 2 or a simple bar
+                    Drawer.drawGrid('canvas2', n2, d2); // Reusing grid draw for consistency
+                    
+                    game.updateRecipe("mult_step1");
+                    
+                    // Auto visualize result for multiply immediately in the 3rd canvas (faded)
+                    Drawer.drawGrid('canvasResult', n1, d1, n2, d2);
+                }
+
+                game.renderLabels();
+            },
+
+            renderLabels: () => {
+                const p = game.currentProblem;
+                const makeHTML = (n, d) => `<div class="fraction-display"><span class="numerator">${n}</span><span>${d}</span></div>`;
+                
+                document.getElementById('label1').innerHTML = makeHTML(p.n1, p.d1);
+                document.getElementById('label2').innerHTML = makeHTML(p.n2, p.d2);
+            },
+
+            visualizeCommonDenominator: () => {
+                if (game.mode !== 'add') return;
+                
+                const p = game.currentProblem;
+                const commonDenom = lcm(p.d1, p.d2);
+                
+                // Update visuals with ghost lines
+                Drawer.drawPizza('canvas1', p.n1, p.d1, false, commonDenom);
+                Drawer.drawPizza('canvas2', p.n2, p.d2, false, commonDenom);
+
+                // Animate text
+                game.updateRecipe("add_step2", { kpk: commonDenom });
+                game.isVisualized = true;
+            },
+
+            checkAnswer: () => {
+                const userN = parseInt(document.getElementById('ans-num').value);
+                const userD = parseInt(document.getElementById('ans-denom').value);
+                const p = game.currentProblem;
+                const fb = document.getElementById('feedback-msg');
+
+                if (isNaN(userN) || isNaN(userD)) {
+                    fb.innerText = "⚠️ Isi angka pembilang dan penyebut dulu ya!";
+                    fb.className = "mt-4 font-bold text-lg text-yellow-600";
+                    return;
+                }
+
+                let correctN, correctD;
+
+                if (game.mode === 'add') {
+                    const commonD = lcm(p.d1, p.d2);
+                    const adjN1 = p.n1 * (commonD / p.d1);
+                    const adjN2 = p.n2 * (commonD / p.d2);
+                    correctN = adjN1 + adjN2;
+                    correctD = commonD;
+                } else {
+                    correctN = p.n1 * p.n2;
+                    correctD = p.d1 * p.d2;
+                }
+
+                // Simplify for checking (allow unsimplified answers too usually, but let's be strict or lenient based on logic)
+                // Let's allow unsimplified correct answers
+                const userVal = userN / userD;
+                const correctVal = correctN / correctD;
+
+                // Using epsilon for float comparison safety
+                if (Math.abs(userVal - correctVal) < 0.00001) {
+                    // Correct!
+                    fb.innerHTML = `<i class="fas fa-check-circle"></i> Luar Biasa! Jawabannya Benar!`;
+                    fb.className = "mt-4 font-bold text-lg text-green-600";
+                    game.score += 10;
+                    document.getElementById('score-display').innerText = `XP: ${game.score}`;
+                    
+                    // Reveal Result
+                    document.getElementById('result-placeholder').classList.remove('opacity-50', 'grayscale');
+                    if(game.mode === 'add') {
+                        Drawer.drawPizza('canvasResult', correctN, correctD, true);
+                    } else {
+                        Drawer.drawGrid('canvasResult', p.n1, p.d1, p.n2, p.d2);
+                    }
+
+                    // Celebration effect (Simple button bounce)
+                    document.querySelector('.fa-rocket').classList.add('fa-spin');
+                    setTimeout(() => document.querySelector('.fa-rocket').classList.remove('fa-spin'), 1000);
+
+                } else {
+                    fb.innerHTML = `<i class="fas fa-times-circle"></i> Ups! Coba hitung lagi.`;
+                    fb.className = "mt-4 font-bold text-lg text-red-500";
+                    if(game.mode === 'add' && !game.isVisualized) {
+                        fb.innerHTML += " Klik 'Samakan Penyebut' untuk bantuan.";
+                    }
+                }
+            },
+
+            updateRecipe: (stepKey, data = {}) => {
+                const box = document.getElementById('robot-recipe');
+                let html = '';
+
+                if (stepKey === 'add_step1') {
+                    html = `
+                        <div class="p-2 bg-white rounded shadow-sm border-l-4 border-brand-blue">
+                            <p class="font-bold">🤖 Langkah 1: Analisa</p>
+                            <p>Lihat penyebutnya (bagian bawah). Apakah angkanya sama?</p>
+                            <ul class="list-disc pl-5 mt-1 text-gray-600">
+                                <li>Jika BEDA, kita harus mencari <strong>KPK</strong>.</li>
+                                <li>Klik tombol "Samakan Penyebut"!</li>
+                            </ul>
+                        </div>
+                    `;
+                } else if (stepKey === 'add_step2') {
+                    html = `
+                        <div class="p-2 bg-white rounded shadow-sm border-l-4 border-brand-pink">
+                            <p class="font-bold">🤖 Langkah 2: Samakan!</p>
+                            <p>KPK dari kedua penyebut adalah <span class="text-xl font-bold text-brand-pink">${data.kpk}</span>.</p>
+                            <p>Lihat gambar pizza! Potongannya jadi lebih kecil agar ukurannya sama.</p>
+                            <p>Sekarang, hitung total potongan yang diwarnai!</p>
+                        </div>
+                    `;
+                } else if (stepKey === 'mult_step1') {
+                    html = `
+                        <div class="p-2 bg-white rounded shadow-sm border-l-4 border-brand-purple">
+                            <p class="font-bold">🤖 Langkah Perkalian</p>
+                            <p>Untuk perkalian pecahan:</p>
+                            <ol class="list-decimal pl-5 mt-1 font-bold text-brand-purple">
+                                <li>Kalikan Atas dengan Atas (Pembilang).</li>
+                                <li>Kalikan Bawah dengan Bawah (Penyebut).</li>
+                            </ol>
+                            <p class="text-xs mt-2 text-gray-500">Area yang berwarna UNGU GELAP adalah hasilnya!</p>
+                        </div>
+                    `;
+                }
+
+                box.innerHTML = html;
+            },
+
+            calcKPKTool: () => {
+                const a = parseInt(document.getElementById('kpk1').value);
+                const b = parseInt(document.getElementById('kpk2').value);
+                if(a && b) {
+                    const res = lcm(a, b);
+                    document.getElementById('kpk-result').innerHTML = `KPK dari ${a} dan ${b} adalah <strong>${res}</strong>`;
+                }
+            }
+        };
+
+        // Start Game
+        window.onload = game.init;
+
+    </script>
+</body>
+</html>
